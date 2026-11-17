@@ -49,6 +49,6 @@ DEF EPUCK E-puck {
 }
 DEF SUPERVISOR Robot {
   name "supervisor"
-  controller "C1_supervisor"
+  controller "C2_supervisor"
   supervisor TRUE
 }
