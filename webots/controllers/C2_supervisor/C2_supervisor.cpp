@@ -69,6 +69,31 @@ pid_t get_sibling_pid() {
     return sibling_pid;
 }
 
+// Re-seeds both C++ standard library PRNG and Webots WorldInfo
+void seed_environment(webots::Supervisor *supervisor) {
+  // 1. Generate a non-deterministic seed using system clock and random_device
+  srand((unsigned int)time(NULL));
+
+  int new_seed = rand() % 100000;
+
+  // 2. Access the default WorldInfo node
+  webots::Node *world_info = supervisor->getFromDef("WORLD_INFO"); 
+  // If no DEF string is set on WorldInfo, get the default root WorldInfo:
+  if (!world_info) {
+    world_info = supervisor->getRoot()->getField("children")->getMFNode(0);
+  }
+
+  // 3. Set the 'randomSeed' field on WorldInfo
+  if (world_info) {
+    webots::Field *random_seed_field = world_info->getField("randomSeed");
+    if (random_seed_field) {
+      random_seed_field->setSFInt32(new_seed);
+      std::cout << "[Supervisor] World randomSeed updated to: " << new_seed << std::endl;
+    }
+  }
+}
+
+
 bool is_pid_running(int pid) {
     if (pid <= 0) return false;
     // Sending signal 0 to a PID checks if the process is alive without killing it.
@@ -83,21 +108,17 @@ struct cell_t getRobotCell()
     {
         const double *position = epuck_node->getPosition();
         // std::cout << "e-puck position: x=" << position[0] << " y=" << position[1] << " z=" << position[2] << std::endl;
-        cell.x = static_cast<int>(position[0] / PATHCUBESIZE);
-        cell.y = static_cast<int>(position[1] / PATHCUBESIZE);
+        cell.x = static_cast<int>(position[0] / (PATHCUBESIZE/2.0)+0.5);
+        cell.y = static_cast<int>(position[1] / (PATHCUBESIZE/2.0)+0.5);
     }
     return cell;
 }
 
 void build_cell_path(cbLab *lab)
 {
-    controlCellPath[0].x = lab->Target(0)->Center().x / PATHCUBESIZE;
-    controlCellPath[0].y = lab->Target(0)->Center().y / PATHCUBESIZE;
+    controlCellPath[0].x = lab->Target(0)->Center().x / (PATHCUBESIZE/2.0)+0.5;
+    controlCellPath[0].y = lab->Target(0)->Center().y / (PATHCUBESIZE/2.0)+0.5;
 
-    fprintf(stderr, "::: %d, %d %d %f\n", controlCellPath[0].x, controlCellPath[0].y, lab->nTargets(), lab->Target(0)->Center().x);
-
-    //controlCellPath[0].x = 1;
-    //controlCellPath[0].y = 5;
     struct cell_t newCell = controlCellPath[0];
     newCell.x++;
     nCellPath = 1;
@@ -111,8 +132,8 @@ void build_cell_path(cbLab *lab)
         int test_dirs[3] = {0, -90, 90};
         for (d = 0; d < 3; d++)
         {
-            if (lab->reachable(cbPoint(newCell.x * PATHCUBESIZE + PATHCUBESIZE / 2.0, newCell.y * PATHCUBESIZE + PATHCUBESIZE / 2.0),
-                               cbPoint(newCell.x * PATHCUBESIZE + PATHCUBESIZE / 2.0 + cos((test_dirs[d] + dir) * M_PI / 180.0) * PATHCUBESIZE, newCell.y * PATHCUBESIZE + PATHCUBESIZE / 2.0 + sin((test_dirs[d] + dir) * M_PI / 180.0) * PATHCUBESIZE)))
+            if (lab->reachable(cbPoint(newCell.x * PATHCUBESIZE/2.0, newCell.y * PATHCUBESIZE/2.0),
+                               cbPoint(newCell.x * PATHCUBESIZE/2.0 + cos((test_dirs[d] + dir) * M_PI / 180.0) * PATHCUBESIZE/2.0, newCell.y * PATHCUBESIZE/2.0 + sin((test_dirs[d] + dir) * M_PI / 180.0) * PATHCUBESIZE/2.0)))
             {
                 newCell.x = round(cell.x + cos((dir + test_dirs[d]) * M_PI / 180.0));
                 newCell.y = round(cell.y + sin((dir + test_dirs[d]) * M_PI / 180.0));
@@ -145,6 +166,18 @@ void update_score()
             nextPathInd = 0;
         scoreControl += 10;
     }
+    // check if robot is outside line
+
+    bool outside=true;
+    for(int c=0 ; c < nCellPath; c++) {
+        if(controlCellPath[c].x == curCell.x && controlCellPath[c].y==curCell.y){
+            outside = false;
+            break;
+        }
+    }
+    if (outside) {
+        scoreControl -=10;
+    }
 }
 
 int main(int argc, char **argv)
@@ -154,6 +187,8 @@ int main(int argc, char **argv)
     // ---
     webots::Supervisor *supervisor = new webots::Supervisor();
     int timeStep = (int)supervisor->getBasicTimeStep();
+    
+    seed_environment(supervisor);
 
     // ---
     // 1a. GET MAXIMUM SIMULATION TIME
@@ -187,7 +222,7 @@ int main(int argc, char **argv)
     // ---
 
     // Read lab file and create maze walls in webots
-    char lab_filename[1024 * 8] = "C2-lab.xml";
+    char lab_filename[1024 * 8] = "C1-lab.xml";
     QXmlInputSource *source;
 
     QFile srcFile(lab_filename);
@@ -225,13 +260,22 @@ int main(int argc, char **argv)
 
     // Reposition robot to first target area of maze
     webots::Field *translationField = epuck_node->getField("translation");
+    webots::Field *rotationField = epuck_node->getField("rotation");
     if (translationField) {
         // Define the new position (e.g., move to X=1.0, Y=2.0)
         double newTranslation[3] = {labHandler->getLab()->Target(0)->Center().x, 
                                     labHandler->getLab()->Target(0)->Center().y, 
                                     0.0}; 
         translationField->setSFVec3f(newTranslation);
-        //std::cout << "E-puck repositioned." << std::endl;
+        
+        double newRotation[4] = {0.0, 0.0, 1.0, 0.0};
+        if (rand() % 10 == 0) {
+            newRotation[3] = M_PI; 
+        }
+        rotationField->setSFRotation(newRotation);
+
+        epuck_node->resetPhysics(); // Reset physics to apply changes immediately
+        std::cout << "E-puck repositioned to (" << newTranslation[0] << ", " << newTranslation[1] << ", " << newTranslation[2] << ")" << std::endl;
     }
     
     // Get the PID of robot controller
