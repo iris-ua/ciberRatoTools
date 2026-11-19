@@ -66,30 +66,40 @@ std::string target_string =
 
 
 std::string vertical_wall_string =
-    "SolidBox {"
-    "  translation %7.4f %7.4f 0.025"
-    "  rotation 0 0 1 0"
-    "      appearance PBRAppearance {"
-    "        baseColor 1.0 1.0 1.0"
-    "        roughness 0.5"
-    "        metalness 0"
-    "      }"
-      "        size 0.02 %7.4f 0.05"
-    "  name \"%s\""
-    "}";
+"Transform {"
+"  translation  %7.4f %7.4f 0.0001"
+"  rotation 0 0 1 0"
+"  children ["
+"    Shape {"
+"      appearance PBRAppearance {"
+"        baseColor 0 0 0"
+"        roughness 0.5"
+"        metalness 0"
+"      }"
+"      geometry Box {"
+"        size 0.014 %7.4f 0.0002"
+"      }"
+"    }"
+"  ]"
+"}";
 
 std::string horizontal_wall_string =
-    "SolidBox {"
-    "  translation %7.4f %7.4f 0.025"
-    "  rotation 0 0 1 0"
-    "      appearance PBRAppearance {"
-    "        baseColor 1.0 1.0 1.0"
-    "        roughness 0.5"
-    "        metalness 0"
-    "      }"
-      "        size %7.4f 0.02 0.05"
-    "  name \"%s\""
-    "}";
+"Transform {"
+"  translation  %7.4f %7.4f 0.0001"
+"  rotation 0 0 1 0"
+"  children ["
+"    Shape {"
+"      appearance PBRAppearance {"
+"        baseColor 0 0 0"
+"        roughness 0.5"
+"        metalness 0"
+"      }"
+"      geometry Box {"
+"        size %7.4f 0.014 0.0002"
+"      }"
+"    }"
+"  ]"
+"}";
 
 
 bool cbLabHandler::startDocument()
@@ -114,34 +124,6 @@ bool cbLabHandler::startElement( const QString&, const QString&, const QString& 
 
         lab = new cbLab;
 
-		sprintf(wall_str, vertical_wall_string.c_str(),
-	      0.0 + offsetX*PATHCUBESIZE,
-		  7*PATHCUBESIZE/2 + offsetY*PATHCUBESIZE,
-          7*PATHCUBESIZE,
-		  "vertical_wall");
-		children_field->importMFNodeFromString(-1, wall_str);
-
-		sprintf(wall_str, vertical_wall_string.c_str(),
-	      14*PATHCUBESIZE + offsetX*PATHCUBESIZE,
-		  7*PATHCUBESIZE/2 + offsetY*PATHCUBESIZE,
-          7*PATHCUBESIZE,
-		  "vertical_wall");
-		children_field->importMFNodeFromString(-1, wall_str);
-
-	    sprintf(wall_str, horizontal_wall_string.c_str(),
-		  14*PATHCUBESIZE/2 + offsetX*PATHCUBESIZE,
-		  0.0 + offsetY*PATHCUBESIZE,
-		  14*PATHCUBESIZE,
-		  "horizontal_wall");
-		children_field->importMFNodeFromString(-1, wall_str);
-
-	    sprintf(wall_str, horizontal_wall_string.c_str(),
-		  14*PATHCUBESIZE/2 + offsetX*PATHCUBESIZE,
-		  7*PATHCUBESIZE + offsetY*PATHCUBESIZE,
-		  14*PATHCUBESIZE,
-		  "horizontal_wall");
-		children_field->importMFNodeFromString(-1, wall_str);
-
 	}
 	else if (tag == "Wall")
 	{
@@ -160,12 +142,12 @@ bool cbLabHandler::startElement( const QString&, const QString&, const QString& 
 		const QString &radius_at = attr.value(QString("Radius"));
 		if (!radius_at.isNull()) radius = radius_at.toDouble();
         float id_color[N_TARGET_COLORS][3] = {{1.0,0.0,0.0},
-                          {0.0,0.0,1.0},
+                          {0.25,1.0,0.0},
                           {1.0,1.0,0.0},
                           {1.0,0.0,1.0},
-                          {0.0,1.0,1.0},
+                          {0.25,1.0,1.0},
                           {1.0,0.45,0.0},
-                          {0.0,0.0,0.0}};
+                          {1.0,1.0,1.0}};
         char target_str[1024*8];
         sprintf(target_str, target_string.c_str(),
                 x * PATHCUBESIZE*0.5 + offsetX*PATHCUBESIZE, y * PATHCUBESIZE*0.5 + offsetY*PATHCUBESIZE,
